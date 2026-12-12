@@ -51,6 +51,7 @@ let selected = 0;
 const hotbar = {};
 const world = new Map();
 let pos = [0, 0, 0];
+let lookDir = [0, 0, 1];
 
 const impl = {
   log: (...a) => { const s = a.join(" "); if (s.includes("[")) errors.push("api.log: " + s); },
@@ -69,7 +70,7 @@ const impl = {
   setVelocity: () => {},
   setCameraDirection: () => {},
   setCameraZoom: () => {},
-  getPlayerFacingInfo: () => ({ camPos: [pos[0], pos[1] + 1.6, pos[2]], dir: [0, 0, 1], angleDir: { theta: 0, phi: 0 }, moveHeading: 0 }),
+  getPlayerFacingInfo: () => ({ camPos: [pos[0], pos[1] + 1.6, pos[2]], dir: lookDir.slice(), angleDir: { theta: 0, phi: 0 }, moveHeading: 0 }),
   raycastForBlock: () => ({ blockID: 42, position: [0, 64, 12], normal: [0, 0, -1], adjacent: [0, 64, 11] }),
   blockIdToBlockName: () => "Lime Wool",
   getBlock: (x, y, z) => "Stone",
@@ -78,7 +79,8 @@ const impl = {
   isBlockInLoadedChunk: () => true,
   setBlock: (x, y, z, b) => { checkBlock(b, "setBlock"); world.set(x + "," + y + "," + z, b); },
   setBlockRect: (a, b, name) => { checkBlock(name, "setBlockRect"); },
-  attemptCreateMeshEntity: (type, opts) => {
+  attemptCreateMeshEntity: (type, opts, name) => {
+    if (name !== undefined && typeof name !== "string") throw new Error("mesh name must be string");
     if (type !== "Box") throw new Error("unexpected mesh type " + type);
     if (opts.texture) checkBlock(opts.texture, "Box.texture");
     if (meshes.size >= 400) return null;
@@ -109,6 +111,8 @@ const impl = {
     shop.set(pid + "|" + cat + "|" + key, JSON.parse(JSON.stringify(item)));
   },
   openShop: () => {},
+  playSound: () => {},
+  setOtherEntitySetting: () => {},
   getPlayerDbValue: () => null,
   setPlayerDbValue: (pid, k, v) => { if (typeof v !== "string" && typeof v !== "number") throw new Error("db value type"); },
 };
@@ -133,13 +137,55 @@ if (attachments.size !== 6) errors.push("expected 6 node attachments after join,
 for (const [, o] of attachments) if (o.emissiveColor && o.diffuseColor.join() !== "255,255,255") errors.push("body not white on join");
 
 // ホットバー右クリック
-for (const item of ["Stick", "Bone", "Gold Bar", "Gold Bar", "Diamond", "Iron Bar"]) {
+for (const item of ["Stick", "Stick", "Bone", "Gold Bar", "Gold Bar", "Diamond", "Iron Bar"]) {
   held.p1 = item;
   run("Players.get('p1').lastAlt = 0");
   ctx.onPlayerAltAction("p1", 0, 64, 12, "Red Wool", null);
   tick(1);
 }
 if (run("Players.get('p1').body.parts.torso.rgb.join()") !== "255,255,255") errors.push("white reset failed");
+
+// 3Dパネル: 全ページの全ボタンを視線を向けてクリック
+const aimAt = (bid) => {
+  const w = JSON.parse(run(`(function(){const P=Players.get('p1');const b=P.panel.btns.find(x=>x.id===${JSON.stringify(bid)});return JSON.stringify(Panel.worldPos(P,b));})()`));
+  const cam = [pos[0], pos[1] + 1.6, pos[2]];
+  const d = [w[0] - cam[0], w[1] - cam[1], w[2] - cam[2]];
+  const l = Math.hypot(...d);
+  lookDir = d.map((x) => x / l);
+};
+for (const page of ["color", "palette", "pattern", "pose"]) {
+  lookDir = [0, 0, 1];
+  held.p1 = page === "pose" ? "Bone" : "Stick";
+  run("Players.get('p1').lastAlt = 0; Panel.close(Players.get('p1'))");
+  ctx.onPlayerAltAction("p1", undefined, undefined, undefined, "Air", null);
+  if (!run("!!Players.get('p1').panel")) { errors.push("panel did not open for " + page); continue; }
+  run(`Panel.setPage(Players.get('p1'), '${page}')`);
+  const ids = JSON.parse(run("JSON.stringify(Players.get('p1').panel.btns.filter(b=>b.act).map(b=>b.id))"));
+  for (const id of ids) {
+    if (id === "close" || id.startsWith("tab_") || ["tool_more", "tool_spoit", "tool_spoit_pat", "lock"].includes(id)) continue;
+    if (!run("!!Players.get('p1').panel")) break;
+    if (!run(`Players.get('p1').panel.btns.some(b=>b.id==='${id}')`)) continue;
+    aimAt(id);
+    const hit = run("(function(){const b=Panel.aim(Players.get('p1'));return b?b.id:null})()");
+    if (hit !== id) { errors.push("aim mismatch on " + page + "/" + id + " → " + hit); continue; }
+    ctx.onPlayerClick("p1", false, undefined, undefined, undefined, "Air", null);
+    tick(1);
+  }
+  run("(function(){const Q=Players.get('p1'); if(Q.pose!=='stand') Pose.apply(Q,'stand');})()");
+}
+// パネルのスポイト: 待機 → ブロッククリック → パネル再表示
+run("Panel.open(Players.get('p1'),'color')");
+aimAt("tool_spoit");
+ctx.onPlayerClick("p1", false, undefined, undefined, undefined, "Air", null);
+if (!run("!!Players.get('p1').spoitArmed")) errors.push("spoit not armed");
+ctx.onPlayerClick("p1", false, 0, 64, 12, "Red Wool", null);
+if (run("Players.get('p1').body.parts.torso.rgb.join()") !== "161,39,34") errors.push("panel spoit did not paint red: " + run("Players.get('p1').body.parts.torso.rgb.join()"));
+if (!run("!!Players.get('p1').panel")) errors.push("panel not reopened after spoit");
+aimAt("close"); ctx.onPlayerClick("p1", false, undefined, undefined, undefined, "Air", null);
+if (run("!!Players.get('p1').panel")) errors.push("close button failed");
+if (run("Object.values(Meshes.ents).filter(m=>m.tag.indexOf('panel')===0).length") !== 0) errors.push("panel meshes left after close");
+lookDir = [0, 0, 1];
+run("Players.get('p1').range='single'; Players.get('p1').selPart='torso'");
 
 // 全ショップボタン（入力付きは妥当な値で）
 const inputs = { picker: "#4a7a2c", hex: "3366ff", fav_save: "スロット3", in_h: "200", in_s: "70", in_v: "80", in_r: "10", in_g: "200", in_b: "30" };

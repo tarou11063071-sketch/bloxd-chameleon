@@ -11,8 +11,8 @@ const CFG = {
 
   // ---- ホットバー（全て ITEM_NAMES に実在し、右クリックで固有動作を持たないもの） ----
   HOTBAR: [
-    { slot: 0, item: "Stick", action: "paint", name: "🎨 ペイントパレット", desc: "右クリック: ペイントUIを開く" },
-    { slot: 1, item: "Bone", action: "pose", name: "🧍 ポーズ", desc: "右クリック: ポーズUIを開く" },
+    { slot: 0, item: "Stick", action: "paint", name: "🎨 ペイントパレット", desc: "右クリック: 目の前にペイントパネルを出す（もう一度で閉じる）" },
+    { slot: 1, item: "Bone", action: "pose", name: "🧍 ポーズ", desc: "右クリック: 目の前にポーズパネルを出す" },
     { slot: 2, item: "Gold Bar", action: "lock", name: "🔒 擬態ロック", desc: "右クリック: 移動・向きの固定 ON/OFF" },
     { slot: 3, item: "Iron Bar", action: "reset", name: "🔄 白リセット", desc: "右クリック: 真っ白＆直立に戻す" },
     { slot: 4, item: "Diamond", action: "spoit", name: "💧 3Dスポイト", desc: "右クリック: 見ているブロックの色を吸って即塗り / しゃがみ+右クリック: 柄ごと吸う" },
@@ -55,8 +55,15 @@ const CFG = {
   // ---- メッシュ実体（カスタムポーズの像・スポイトマーカー） ----
   MESH: {
     ENGINE_LIMIT: 400, // Bloxd のメッシュ実体上限
-    SAFE_BUDGET: 340, // これを超えて作らない（他ギミック用に余白を残す）
+    SAFE_BUDGET: 385, // これを超えて作らない（パネル約60個/人・像6個/人）
     HIDE_DIST: 96,
+  },
+  // 3Dペイントパネル（目の前に出るUI）
+  PANEL: {
+    DIST: 2.1, // 目からの距離
+    Y_OFFSET: -0.05,
+    HIT_MARGIN: 0.012,
+    FLIP_U: 1, // 左右が反転して見える場合は -1（/hh cal flip）
   },
   STATUE: {
     Y_ADJ: 0, // Box実体の原点が中心でない場合の補正（/hh cal statueY で調整）

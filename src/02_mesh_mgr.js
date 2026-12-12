@@ -72,9 +72,9 @@ const Meshes = {
 
   canCreate(n) { return Meshes.count + (n || 1) <= CFG.MESH.SAFE_BUDGET; },
 
-  create(owner, tag, opts, pos, rot) {
+  create(owner, tag, opts, pos, rot, name) {
     if (!Meshes.canCreate(1)) return null;
-    const eId = Util.safe("createMesh", () => api.attemptCreateMeshEntity("Box", opts));
+    const eId = Util.safe("createMesh", () => (name ? api.attemptCreateMeshEntity("Box", opts, name) : api.attemptCreateMeshEntity("Box", opts)));
     if (!eId) return null;
     Meshes.ents[eId] = { owner: owner, tag: tag };
     Meshes.count++;

@@ -27,6 +27,7 @@ const UI = {
 
   // ---- 通知（ショップ操作中はショップ上に、それ以外はチャットに） ----
   notify(P, text, color) {
+    if (P.panel && Panel.say(P, text)) return;
     if (P.shopAt && Util.now() - P.shopAt < 60000) Util.safe("overShop", () => api.sendOverShopInfo(P.id, text));
     else Util.msg(P.id, text, color);
   },

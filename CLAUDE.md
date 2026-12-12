@@ -23,6 +23,7 @@ node tools/smoke_test.js BLOCK_NAMES.txt ITEM_NAMES.txt   # 実在名チェッ�
 | `src/02_mesh_mgr.js` | `Util`（数学/行列/安全実行）、`Sched`（tick タイマー）、`Meshes`（メッシュ実体と添付の作成・追跡・削除） |
 | `src/03_paint.js` | `Color`（HSV/RGB/HEX・ブロック→色）、`Players`（状態）、`Paint`（塗り・柄・影・Undo・3Dスポイト・お気に入り） |
 | `src/04_pose.js` | `POSES` 定義、`Pose`（標準ポーズ／像ポーズ・擬態ロック・追従） |
+| `src/05_panel.js` | `Panel`（目の前に出る3Dパネル。Box実体でボタンを組み、視線とパネル平面の交点でクリック判定） |
 | `src/05_ui.js` | `UI_CATS`、`UI`（ショップAPIで作る専用UI・差分更新・HUD・ボタン処理） |
 | `src/06_stage.js` | `Stage`（擬態テスト部屋をキューで段階的に建築） |
 | `src/07_main.js` | `Game`（参加処理・ホットバー・コマンド）＋ Bloxd コールバック登録 |
@@ -63,7 +64,17 @@ node tools/smoke_test.js BLOCK_NAMES.txt ITEM_NAMES.txt   # 実在名チェッ�
 - ゲーム内で `/hh cal node <部位> x y z`、`/hh cal size ...`、`/hh cal inflate f`、`/hh cal statueY y` で即時調整 →
   `/hh cal dump` の値を `01_config.js` に書き戻す。
 
-## UI（ショップ API）
+## メインUI = 3Dパネル（05_panel.js）
+
+- World Code は画面に自由な2D UIを描けない（使えるのはショップ・確認ポップアップ・テキスト類のみ）ため、
+  **Box メッシュ実体を目の前に並べてUIにする**。1ページ 24〜61 個。ページ切替は `Panel.setPage`（同じ位置で作り直し）。
+- クリック判定は `onPlayerClick`（左クリック）時に `getPlayerFacingInfo` のレイとパネル平面の交点 → ボタン矩形で判定（`Panel.aim`）。
+  ホバー説明は tick で `crosshairText` に表示。他プレイヤーには `setOtherEntitySetting(other, eId, "opacity", 0)` で非表示。
+- 状態変更 → `Paint.touch(P)` で `panelDirty` → `Panel.refresh` が色・選択状態の変わったボタンだけ `updateMeshEntity`。
+- パネル表示中は speedMultiplier/jumpAmount を 0。閉じる時にロック中でなければ既定値に戻す。
+- メッシュ予算が足りない時は自動でショップUIにフォールバック。
+
+## サブUI = ショップ API（05_ui.js、⚙詳細ボタン / Bキー）
 
 - カテゴリー＝タブ: `hh1_tools` / `hh2_color` / `hh3_palette` / `hh4_texture`（ペイントUI）、`hh5_pose`（ポーズUI）。
 - 全アイテムは **プレイヤー別**に `createShopItemForPlayer`（cost 0）。`P.uiCache` と比較して**変化したものだけ送る**。

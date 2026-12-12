@@ -76,11 +76,13 @@ const Game = {
     const t = Util.now();
     if (t - P.lastAlt < CFG.ALT_COOLDOWN_MS) return;
     P.lastAlt = t;
-    if (action === "paint") UI.open(P, "paint", "hh1_tools");
-    else if (action === "pose") UI.open(P, "pose", "hh5_pose");
-    else if (action === "lock") Game.toggleLock(P);
+    P.spoitArmed = null;
+    if (action === "paint") Panel.toggle(P, P.panel && P.panel.page !== "pose" ? P.panel.page : "color");
+    else if (action === "pose") Panel.toggle(P, "pose");
+    else if (action === "lock") { Panel.close(P); Game.toggleLock(P); }
     else if (action === "reset") Game.whiteReset(P);
     else if (action === "spoit") {
+      Panel.close(P);
       P.shopAt = 0; // ショップ外の操作なので通知はチャットへ
       const crouch = Util.safe("crouch", () => api.isPlayerCrouching(P.id));
       Paint.spoit(P, crouch ? "pattern" : "paint", hint);
@@ -106,6 +108,7 @@ const Game = {
         "/hh cal size <部位> 幅 高さ 奥行 … 部位の箱サイズ",
         "/hh cal inflate 倍率 … ノード添付の拡大率",
         "/hh cal statueY y … 像（カスタムポーズ）の上下補正",
+        "/hh cal flip … 3Dパネルの左右反転 / /hh cal dist 距離 … パネルまでの距離",
         "/hh cal dump … 現在の調整値を表示（01_config.js に貼り付け用）",
         "部位: " + CFG.PART_KEYS.join(", "),
       ];
@@ -120,6 +123,8 @@ const Game = {
       else if (what === "size" && part && parts.length >= 7) part.size = [n(4), n(5), n(6)];
       else if (what === "inflate" && !isNaN(n(3))) CFG.NODE_INFLATE = n(3);
       else if (what === "statueY" && !isNaN(n(3))) CFG.STATUE.Y_ADJ = n(3);
+      else if (what === "flip") { CFG.PANEL.FLIP_U = -CFG.PANEL.FLIP_U; if (P.panel) Panel.open(P, P.panel.page); Util.msg(pid, "パネル左右反転: " + CFG.PANEL.FLIP_U); return true; }
+      else if (what === "dist" && !isNaN(n(3))) { CFG.PANEL.DIST = n(3); if (P.panel) Panel.open(P, P.panel.page); return true; }
       else if (what === "dump") {
         for (const k of CFG.PART_KEYS) Util.msg(pid, k + ": size " + JSON.stringify(CFG.PARTS[k].size) + " nodeOffset " + JSON.stringify(CFG.PARTS[k].nodeOffset), "#dddddd");
         Util.msg(pid, "NODE_INFLATE " + CFG.NODE_INFLATE + " / STATUE.Y_ADJ " + CFG.STATUE.Y_ADJ, "#dddddd");
@@ -168,6 +173,7 @@ tick = (ms) => {
         continue;
       }
       Pose.tick(P);
+      Panel.tick(P);
       UI.flush(P);
       UI.hud(P);
     }
@@ -178,6 +184,16 @@ onPlayerAltAction = (playerId, x, y, z, block, targetEId) => {
   Util.safe("alt", () => {
     const P = Players.get(playerId);
     if (P) Game.onAlt(P, { x: x, y: y, z: z, block: block });
+  });
+};
+
+// 3Dパネル表示中の左クリック = ボタン決定 / スポイト待機中の左クリック = ブロックから吸う
+onPlayerClick = (playerId, wasAltClick, x, y, z, block, targetEId) => {
+  Util.safe("click", () => {
+    const P = Players.get(playerId);
+    if (!P || wasAltClick) return;
+    if (P.spoitArmed) { Panel.fireSpoit(P, { x: x, y: y, z: z, block: block }); return; }
+    if (P.panel) Panel.click(P);
   });
 };
 

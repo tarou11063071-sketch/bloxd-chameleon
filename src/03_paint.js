@@ -85,6 +85,9 @@ const Players = {
       lockDir: null,
       statue: null, // { poseId, ents: {part: eId}, lastKey }
       uiMode: "paint",
+      panel: null, // 3Dパネル { page, ents, ... }
+      panelDirty: false,
+      spoitArmed: null, // パネルのスポイト待機 { mode, page }
       uiCache: {},
       uiDirty: true,
       hudDirty: true,
@@ -112,7 +115,7 @@ const Paint = {
     P.color = { h: ((Math.round(h) % 360) + 360) % 360, s: Util.clamp(Math.round(s), 0, 100), v: Util.clamp(Math.round(v), 0, 100) };
     Paint.touch(P);
   },
-  touch(P) { P.uiDirty = true; P.hudDirty = true; },
+  touch(P) { P.uiDirty = true; P.hudDirty = true; P.panelDirty = true; },
 
   rangeDef(id) { for (const r of CFG.RANGES) if (r.id === id) return r; return CFG.RANGES[0]; },
   // 現在の(選択部位, 範囲)から塗る部位リストを決める
